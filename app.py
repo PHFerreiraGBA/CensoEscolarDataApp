@@ -1,41 +1,79 @@
 import pandas as pd
 
-def filtra_chunk(df):
-    lista_chunks = []
-    for i in df:
-        filtrado = i.query('CO_UF == 25')
-        lista_chunks.append(filtrado)
-    resultado = pd.concat(lista_chunks, ignore_index=True)
-    return resultado
-
 def prepara_json(dataframe_a, dataframe_b):
     colunas_em_comum = [
-        'NU_ANO_CENSO', 'NO_REGIAO', 'CO_REGIAO', 'NO_UF', 'SG_UF', 'CO_UF',
-        'NO_MUNICIPIO', 'CO_MUNICIPIO', 'NO_REGIAO_GEOG_INTERM', 'CO_REGIAO_GEOG_INTERM',
-        'NO_REGIAO_GEOG_IMED', 'CO_REGIAO_GEOG_IMED', 'NO_DISTRITO', 'CO_DISTRITO',
-        'NO_SUBDISTRITO', 'CO_SUBDISTRITO', 'NO_ENTIDADE', 'CO_ENTIDADE', 'CO_REDE',
-        'TP_DEPENDENCIA', 'TP_CATEGORIA_ESCOLA_PRIVADA', 'TP_LOCALIZACAO',
-        'TP_LOCALIZACAO_DIFERENCIADA', 'IN_PODER_PUBLICO_PARCERIA', 'TP_PODER_PUBLICO_PARCERIA'
+        "NU_ANO_CENSO",
+        "NO_REGIAO",
+        "CO_REGIAO",
+        "NO_UF",
+        "SG_UF",
+        "CO_UF",
+        "NO_MUNICIPIO",
+        "CO_MUNICIPIO",
+        "NO_REGIAO_GEOG_INTERM",
+        "NO_REGIAO_GEOG_IMED",
+        "NO_DISTRITO",
+        "NO_SUBDISTRITO",
+        "NO_ENTIDADE",
+        "CO_ENTIDADE",
+        "CO_REDE",
+        "TP_DEPENDENCIA",
+        "TP_CATEGORIA_ESCOLA_PRIVADA",
+        "TP_LOCALIZACAO",
+        "TP_LOCALIZACAO_DIFERENCIADA",
+        "IN_PODER_PUBLICO_PARCERIA",
+        "TP_PODER_PUBLICO_PARCERIA",
     ]
 
-    tabelao = pd.merge(dataframe_a, dataframe_b, on=colunas_em_comum, how='left')
+    tabelao = pd.merge(dataframe_a, dataframe_b, on=colunas_em_comum, how="left")
 
-    colunas_desejadas = [
-        'NO_ENTIDADE', 'CO_ENTIDADE', 'NO_UF', 'SG_UF', 'CO_UF',
-        'NO_MUNICIPIO', 'CO_MUNICIPIO', 'NO_REGIAO_GEOG_INTERM', 
-        'CO_REGIAO_GEOG_INTERM',  'NO_REGIAO_GEOG_IMED', 'CO_REGIAO_GEOG_IMED',      
-        'NU_ANO_CENSO', 'NO_REGIAO', 'CO_REGIAO', 'QT_MAT_BAS', 'QT_MAT_INF', 
-        'QT_MAT_FUND', 'QT_MAT_MED', 'QT_MAT_PROF', 'QT_MAT_EJA', 'QT_MAT_ESP'
+    colunas_censo = [
+        "NO_ENTIDADE",
+        "CO_ENTIDADE",
+        "NO_UF",
+        "SG_UF",
+        "CO_UF",
+        "NO_MUNICIPIO",
+        "CO_MUNICIPIO",
+        "NU_ANO_CENSO",
+        "QT_MAT_BAS",
     ]
 
-    dataframe_filtrado = tabelao[colunas_desejadas].copy()
-    dataframe_filtrado.fillna(0.0, inplace=True)
-    dataframe_filtrado.to_json("CensoEscolar.json", orient='records', compression='infer')
+    dataframe_filtrado_censo = tabelao[colunas_censo].copy()
 
-escolas = pd.read_csv("TabelaEscola.csv", chunksize=500, sep=";", encoding='latin-1')
-matriculas = pd.read_csv("TabelaMatricula.csv", chunksize=500, sep=";", encoding='latin-1')
+    dataframe_filtrado_censo["QT_MAT_BAS"] = pd.to_numeric(
+        dataframe_filtrado_censo["QT_MAT_BAS"], errors="coerce"
+    )
 
-escolas_paraiba = filtra_chunk(escolas)
-matriculas_paraiba = filtra_chunk(matriculas)
+    colunas_num = dataframe_filtrado_censo.select_dtypes(include="number").columns
+    colunas_str = dataframe_filtrado_censo.select_dtypes(
+        include=["string", "object"]
+    ).columns
 
-prepara_json(escolas_paraiba, matriculas_paraiba)
+    dataframe_filtrado_censo[colunas_num] = dataframe_filtrado_censo[
+        colunas_num
+    ].fillna(0.0)
+    dataframe_filtrado_censo[colunas_str] = dataframe_filtrado_censo[
+        colunas_str
+    ].fillna("")
+
+    dataframe_filtrado_censo.insert(
+        0, "id", (dataframe_filtrado_censo.index + 1).astype(str)
+    )
+
+    dataframe_filtrado_censo.to_json(
+        "CensoEscolar.json",
+        orient="records",
+        force_ascii=False,
+        indent=2,
+    )
+
+
+escolas = pd.read_csv(
+    "TabelaEscola.csv", sep=";", encoding="latin-1", low_memory=False
+)
+matriculas = pd.read_csv(
+    "TabelaMatricula.csv", sep=";", encoding="latin-1", low_memory=False
+)
+
+prepara_json(escolas, matriculas)
